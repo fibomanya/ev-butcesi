@@ -1,0 +1,14 @@
+{
+  "name": "Ev Bütçesi Defteri",
+  "short_name": "Ev Bütçesi",
+  "start_url": "./ev-butcesi.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F1EADA",
+  "theme_color": "#1F3B2C",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

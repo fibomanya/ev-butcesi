@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1F3B2C" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<title>Ev Bütçesi Defteri</title>
+<link rel="manifest" href="manifest.json" />
+<script src="https://cdn.tailwindcss.com"></script>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/prop-types@15/prop-types.min.js"></script>
+<script crossorigin src="https://unpkg.com/recharts@2/umd/Recharts.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  html, body, #root { height: 100%; }
+  body { margin: 0; }
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Source+Sans+3:wght@400;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap');
+  .ledger-font { font-family: 'Fraunces', serif; }
+  .mono-num { font-family: 'IBM Plex Mono', monospace; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useMemo } = React;
+const { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, ComposedChart, Line, CartesianGrid, Legend } = Recharts;
+
+/* ---------- İkonlar (lucide-react yerine yerel SVG) ---------- */
+function Icon({ size = 24, color = "currentColor", strokeWidth = 2, className, children }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color}
+      strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      {children}
+    </svg>
+  );
+}
+const Plus = (p) => <Icon {...p}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></Icon>;
+const Trash2 = (p) => <Icon {...p}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></Icon>;
+const TrendingUp = (p) => <Icon {...p}><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></Icon>;
+const TrendingDown = (p) => <Icon {...p}><polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/></Icon>;
+const Wallet = (p) => <Icon {...p}><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4h-4Z"/></Icon>;
+const ChevronLeft = (p) => <Icon {...p}><polyline points="15 18 9 12 15 6"/></Icon>;
+const ChevronRight = (p) => <Icon {...p}><polyline points="9 18 15 12 9 6"/></Icon>;
+const Download = (p) => <Icon {...p}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></Icon>;
+const Repeat = (p) => <Icon {...p}><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></Icon>;
+const ShieldCheck = (p) => <Icon {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><polyline points="9 12 11 14 15 10"/></Icon>;
+const Target = (p) => <Icon {...p}><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></Icon>;
+const Moon = (p) => <Icon {...p}><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></Icon>;
+const Sun = (p) => <Icon {...p}><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></Icon>;
+const Search = (p) => <Icon {...p}><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></Icon>;
+const Tag = (p) => <Icon {...p}><path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z"/><line x1="7" y1="7" x2="7.01" y2="7"/></Icon>;
+const Building2 = (p) => <Icon {...p}><path d="M6 22V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v18"/><path d="M6 12H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h2"/><path d="M18 9h2a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-2"/><line x1="10" y1="6" x2="10" y2="6"/><line x1="14" y1="6" x2="14" y2="6"/><line x1="10" y1="10" x2="10" y2="10"/><line x1="14" y1="10" x2="14" y2="10"/><line x1="10" y1="14" x2="10" y2="14"/><line x1="14" y1="14" x2="14" y2="14"/><line x1="10" y1="18" x2="10" y2="18"/><line x1="14" y1="18" x2="14" y2="18"/></Icon>;
+const Users = (p) => <Icon {...p}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></Icon>;
+const Check = (p) => <Icon {...p}><polyline points="20 6 9 17 4 12"/></Icon>;
+
+/* ---------- Renk temaları ---------- */
+const LIGHT = {
+  ink: "#241F1A", paper: "#FBF7EC", paperDark: "#F1EADA", forest: "#1F3B2C", forestLight: "#2E5540",
+  gold: "#B8912E", income: "#4C7A52", incomeSoft: "#E6EFE4", expense: "#A24A30", expenseSoft: "#F3E4DC",
+  muted: "#8A8073", line: "#D8CDB6", amber: "#C08A2E", inputBg: "#FFFFFF",
+};
+const DARK = {
+  ink: "#EDE6D6", paper: "#232A20", paperDark: "#171D15", forest: "#12201A", forestLight: "#1B3326",
+  gold: "#D9AF4A", income: "#84BC8B", incomeSoft: "#243228", expense: "#E0916A", expenseSoft: "#372822",
+  muted: "#9C9484", line: "#3A4234", amber: "#D9A73D", inputBg: "#2A3226",
+};
+
+const GELIR_KATEGORI = ["Maaş", "Emlak Danışmanlığı", "Yatırım Geliri", "Kira Geliri", "Diğer Gelir"];
+const GIDER_KATEGORI = ["Kira", "Market", "Fatura", "Ulaşım", "Sağlık", "Eğitim", "Eğlence", "Emlak/Tapu Gideri", "Diğer Gider"];
+const AYLAR = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+const AYLAR_KISA = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
+const HESAPLAR = ["Nakit", "Banka", "Kripto"];
+
+const TX_KEY = "ev-butcesi-hareketler";
+const SETTINGS_KEY = "ev-butcesi-ayarlar";
+const BORC_KEY = "ev-butcesi-borclar";
+
+/* ---------- localStorage tabanlı depolama (window.storage yerine) ---------- */
+const storage = {
+  get(key) {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? null : { value: v };
+    } catch (e) { return null; }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, value);
+      return { value };
+    } catch (e) { return null; }
+  },
+};
+
+function formatTL(n) {
+  return new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 }).format(n || 0);
+}
+function todayISO() { return new Date().toISOString().slice(0, 10); }
+function ymKey(dateStr) { const d = new Date(dateStr); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; }
+
+function EvButcesi() {
+  const [hareketler, setHareketler] = useState([]);
+  const [borclar, setBorclar] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  const [err, setErr] = useState(null);
+
+  const [hedefler, setHedefler] = useState({});
+  const [tekrarlar, setTekrarlar] = useState([]);
+  const [acilFon, setAcilFon] = useState({ hedefAy: 6, mevcut: 0 });
+  const [tema, setTema] = useState("light");
+  const T = tema === "dark" ? DARK : LIGHT;
+
+  const now = new Date();
+  const [viewYear, setViewYear] = useState(now.getFullYear());
+  const [viewMonth, setViewMonth] = useState(now.getMonth());
+
+  const [tur, setTur] = useState("gider");
+  const [kategori, setKategori] = useState(GIDER_KATEGORI[0]);
+  const [tutar, setTutar] = useState("");
+  const [aciklama, setAciklama] = useState("");
+  const [tarih, setTarih] = useState(todayISO());
+  const [etiket, setEtiket] = useState("");
+  const [hesap, setHesap] = useState("Banka");
+
+  const [rTur, setRTur] = useState("gider");
+  const [rKategori, setRKategori] = useState(GIDER_KATEGORI[0]);
+  const [rTutar, setRTutar] = useState("");
+  const [rAciklama, setRAciklama] = useState("");
+  const [rGun, setRGun] = useState("1");
+
+  const [bTur, setBTur] = useState("verdim");
+  const [bKisi, setBKisi] = useState("");
+  const [bTutar, setBTutar] = useState("");
+  const [bTarih, setBTarih] = useState(todayISO());
+  const [bAciklama, setBAciklama] = useState("");
+
+  const [arama, setArama] = useState("");
+  const [filtreKategori, setFiltreKategori] = useState("Tümü");
+  const [filtreHesap, setFiltreHesap] = useState("Tümü");
+
+  useEffect(() => {
+    let tx = [], borc = [];
+    let settings = { hedefler: {}, tekrarlar: [], acilFon: { hedefAy: 6, mevcut: 0 }, tema: "light" };
+    try { const res = storage.get(TX_KEY); if (res && res.value) tx = JSON.parse(res.value); } catch (e) {}
+    try { const res2 = storage.get(SETTINGS_KEY); if (res2 && res2.value) settings = { ...settings, ...JSON.parse(res2.value) }; } catch (e) {}
+    try { const res3 = storage.get(BORC_KEY); if (res3 && res3.value) borc = JSON.parse(res3.value); } catch (e) {}
+    setHareketler(tx);
+    setBorclar(borc);
+    setHedefler(settings.hedefler || {});
+    setTekrarlar(settings.tekrarlar || []);
+    setAcilFon(settings.acilFon || { hedefAy: 6, mevcut: 0 });
+    setTema(settings.tema || "light");
+    setLoaded(true);
+  }, []);
+
+  function persistTx(next) {
+    setHareketler(next);
+    const result = storage.set(TX_KEY, JSON.stringify(next));
+    if (!result) setErr("Kaydedilemedi, tekrar deneyin."); else setErr(null);
+  }
+  function persistSettings(next) {
+    const merged = { hedefler, tekrarlar, acilFon, tema, ...next };
+    setHedefler(merged.hedefler); setTekrarlar(merged.tekrarlar); setAcilFon(merged.acilFon); setTema(merged.tema);
+    const r = storage.set(SETTINGS_KEY, JSON.stringify(merged));
+    if (!r) setErr("Ayarlar kaydedilemedi.");
+  }
+  function persistBorclar(next) {
+    setBorclar(next);
+    const r = storage.set(BORC_KEY, JSON.stringify(next));
+    if (!r) setErr("Borç/alacak kaydedilemedi.");
+  }
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (tekrarlar.length === 0) return;
+    const realNow = new Date();
+    const curYM = `${realNow.getFullYear()}-${String(realNow.getMonth() + 1).padStart(2, "0")}`;
+    const toAdd = [];
+    tekrarlar.forEach((r) => {
+      if (realNow.getDate() < Number(r.gun)) return;
+      const exists = hareketler.some((h) => h.tekrarId === r.id && ymKey(h.tarih) === curYM);
+      if (!exists) {
+        const day = String(Math.min(Number(r.gun), 28)).padStart(2, "0");
+        toAdd.push({
+          id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + toAdd.length,
+          tur: r.tur, kategori: r.kategori, tutar: r.tutar, aciklama: r.aciklama || "(otomatik)",
+          tarih: `${realNow.getFullYear()}-${String(realNow.getMonth() + 1).padStart(2, "0")}-${day}`,
+          tekrarId: r.id, otomatik: true, hesap: "Banka",
+        });
+      }
+    });
+    if (toAdd.length > 0) persistTx([...toAdd, ...hareketler]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, tekrarlar]);
+
+  function ekle() {
+    const miktar = parseFloat(String(tutar).replace(",", "."));
+    if (!miktar || miktar <= 0) { setErr("Geçerli bir tutar girin."); return; }
+    const yeni = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tur, kategori, tutar: miktar, aciklama: aciklama.trim(), tarih, etiket: etiket.trim(), hesap };
+    persistTx([yeni, ...hareketler]);
+    setTutar(""); setAciklama(""); setEtiket("");
+  }
+  function sil(id) { persistTx(hareketler.filter((h) => h.id !== id)); }
+
+  function tekrarEkle() {
+    const miktar = parseFloat(String(rTutar).replace(",", "."));
+    if (!miktar || miktar <= 0) { setErr("Tekrarlayan ödeme için geçerli bir tutar girin."); return; }
+    const gun = Math.min(Math.max(parseInt(rGun) || 1, 1), 28);
+    const yeni = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tur: rTur, kategori: rKategori, tutar: miktar, aciklama: rAciklama.trim(), gun };
+    persistSettings({ tekrarlar: [yeni, ...tekrarlar] });
+    setRTutar(""); setRAciklama("");
+  }
+  function tekrarSil(id) { persistSettings({ tekrarlar: tekrarlar.filter((r) => r.id !== id) }); }
+
+  function hedefGuncelle(kat, deger) {
+    const v = deger === "" ? undefined : parseFloat(deger);
+    const next = { ...hedefler };
+    if (v === undefined || isNaN(v) || v <= 0) delete next[kat]; else next[kat] = v;
+    persistSettings({ hedefler: next });
+  }
+
+  function borcEkle() {
+    const miktar = parseFloat(String(bTutar).replace(",", "."));
+    if (!bKisi.trim()) { setErr("Kişi adı girin."); return; }
+    if (!miktar || miktar <= 0) { setErr("Geçerli bir tutar girin."); return; }
+    const yeni = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), tur: bTur, kisi: bKisi.trim(), tutar: miktar, tarih: bTarih, aciklama: bAciklama.trim(), durum: "bekliyor" };
+    persistBorclar([yeni, ...borclar]);
+    setBKisi(""); setBTutar(""); setBAciklama("");
+  }
+  function borcDurumDegistir(id) { persistBorclar(borclar.map((b) => b.id === id ? { ...b, durum: b.durum === "bekliyor" ? "ödendi" : "bekliyor" } : b)); }
+  function borcSil(id) { persistBorclar(borclar.filter((b) => b.id !== id)); }
+
+  const buAyHareketler = useMemo(() => hareketler.filter((h) => {
+    const d = new Date(h.tarih);
+    return d.getFullYear() === viewYear && d.getMonth() === viewMonth;
+  }), [hareketler, viewYear, viewMonth]);
+
+  const toplamGelir = buAyHareketler.filter((h) => h.tur === "gelir").reduce((s, h) => s + h.tutar, 0);
+  const toplamGider = buAyHareketler.filter((h) => h.tur === "gider").reduce((s, h) => s + h.tutar, 0);
+  const net = toplamGelir - toplamGider;
+  const tasarrufOrani = toplamGelir > 0 ? Math.round((net / toplamGelir) * 100) : null;
+
+  const kategoriKirilimi = useMemo(() => {
+    const map = {};
+    buAyHareketler.filter((h) => h.tur === "gider").forEach((h) => { map[h.kategori] = (map[h.kategori] || 0) + h.tutar; });
+    return GIDER_KATEGORI.map((k) => ({ name: k, value: map[k] || 0 })).filter((x) => x.value > 0 || hedefler[x.name]).sort((a, b) => b.value - a.value);
+  }, [buAyHareketler, hedefler]);
+
+  const trend = useMemo(() => {
+    const months = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(viewYear, viewMonth - i, 1);
+      months.push({ y: d.getFullYear(), m: d.getMonth(), label: `${AYLAR_KISA[d.getMonth()]} '${String(d.getFullYear()).slice(2)}` });
+    }
+    return months.map(({ y, m, label }) => {
+      const items = hareketler.filter((h) => { const d = new Date(h.tarih); return d.getFullYear() === y && d.getMonth() === m; });
+      const gelir = items.filter((h) => h.tur === "gelir").reduce((s, h) => s + h.tutar, 0);
+      const gider = items.filter((h) => h.tur === "gider").reduce((s, h) => s + h.tutar, 0);
+      return { label, Gelir: gelir, Gider: gider, Net: gelir - gider };
+    });
+  }, [hareketler, viewYear, viewMonth]);
+
+  const ortalamaAylikGider = useMemo(() => {
+    const past = trend.slice(0, -1).filter((t) => t.Gider > 0);
+    const arr = past.length > 0 ? past : trend.filter((t) => t.Gider > 0);
+    if (arr.length === 0) return 0;
+    return arr.reduce((s, t) => s + t.Gider, 0) / arr.length;
+  }, [trend]);
+  const acilFonHedefTutar = ortalamaAylikGider * (acilFon.hedefAy || 6);
+  const acilFonYuzde = acilFonHedefTutar > 0 ? Math.min(100, Math.round((acilFon.mevcut / acilFonHedefTutar) * 100)) : 0;
+
+  const yillikOzet = useMemo(() => {
+    function yilToplam(y) {
+      const items = hareketler.filter((h) => new Date(h.tarih).getFullYear() === y);
+      const g = items.filter((h) => h.tur === "gelir").reduce((s, h) => s + h.tutar, 0);
+      const gi = items.filter((h) => h.tur === "gider").reduce((s, h) => s + h.tutar, 0);
+      return { gelir: g, gider: gi, net: g - gi };
+    }
+    const buYil = yilToplam(viewYear);
+    const gecenYil = yilToplam(viewYear - 1);
+    const delta = gecenYil.net !== 0 ? Math.round(((buYil.net - gecenYil.net) / Math.abs(gecenYil.net)) * 100) : null;
+    return { buYil, gecenYil, delta };
+  }, [hareketler, viewYear]);
+
+  function ayDegistir(delta) {
+    let m = viewMonth + delta, y = viewYear;
+    if (m < 0) { m = 11; y -= 1; } if (m > 11) { m = 0; y += 1; }
+    setViewMonth(m); setViewYear(y);
+  }
+
+  const tumKategoriler = ["Tümü", ...GIDER_KATEGORI, ...GELIR_KATEGORI];
+  const filteredList = useMemo(() => {
+    return [...buAyHareketler].sort((a, b) => new Date(b.tarih) - new Date(a.tarih)).filter((h) => {
+      if (filtreKategori !== "Tümü" && h.kategori !== filtreKategori) return false;
+      if (filtreHesap !== "Tümü" && (h.hesap || "Banka") !== filtreHesap) return false;
+      if (arama.trim() !== "") {
+        const q = arama.trim().toLowerCase();
+        const hay = `${h.aciklama || ""} ${h.kategori || ""} ${h.etiket || ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [buAyHareketler, filtreKategori, filtreHesap, arama]);
+
+  function csvIndir() {
+    const header = "Tarih,Tür,Kategori,Tutar,Hesap,Etiket,Açıklama";
+    const rows = filteredList.map((h) => {
+      const aciklama = (h.aciklama || "").replace(/"/g, '""');
+      return `${h.tarih},${h.tur === "gelir" ? "Gelir" : "Gider"},${h.kategori},${h.tutar},${h.hesap || "Banka"},${h.etiket || ""},"${aciklama}"`;
+    });
+    const csv = "\uFEFF" + [header, ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = `ev-butcesi-${AYLAR[viewMonth]}-${viewYear}.csv`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
+  const bekleyenAlacak = borclar.filter((b) => b.tur === "verdim" && b.durum === "bekliyor").reduce((s, b) => s + b.tutar, 0);
+  const bekleyenBorc = borclar.filter((b) => b.tur === "aldim" && b.durum === "bekliyor").reduce((s, b) => s + b.tutar, 0);
+  const sortedBorclar = [...borclar].sort((a, b) => (a.durum === b.durum ? new Date(b.tarih) - new Date(a.tarih) : a.durum === "bekliyor" ? -1 : 1));
+
+  return (
+    <div style={{ background: T.paperDark, minHeight: "100%", fontFamily: "'Source Sans 3', sans-serif", color: T.ink, transition: "background .2s, color .2s" }}>
+      <style>{`
+        .ledger-font { font-family: 'Fraunces', serif; }
+        .mono-num { font-family: 'IBM Plex Mono', monospace; }
+        .stitch { background-image: repeating-linear-gradient(90deg, ${T.line} 0, ${T.line} 6px, transparent 6px, transparent 12px); height: 2px; }
+        input, select { font-family: 'Source Sans 3', sans-serif; color: ${T.ink}; }
+        input:focus, select:focus, button:focus-visible { outline: 2px solid ${T.gold}; outline-offset: 2px; }
+        ::selection { background: ${T.gold}; color: white; }
+        ::placeholder { color: ${T.muted}; opacity: .7; }
+      `}</style>
+
+      <div style={{ background: T.forest }} className="px-6 py-7 md:px-10 md:py-8">
+        <div className="max-w-3xl mx-auto flex items-center justify-between">
+          <div>
+            <p style={{ color: T.gold, letterSpacing: "0.14em" }} className="text-xs uppercase font-semibold mb-1">Ev Bütçesi Defteri</p>
+            <h1 className="ledger-font text-2xl md:text-3xl text-white font-semibold">Hesap Özeti</h1>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => persistSettings({ tema: tema === "dark" ? "light" : "dark" })}
+              aria-label="Tema değiştir"
+              style={{ background: "rgba(255,255,255,0.12)" }}
+              className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 hover:opacity-80 transition"
+            >
+              {tema === "dark" ? <Sun size={18} color={T.gold} /> : <Moon size={18} color="#fff" />}
+            </button>
+            <div style={{ background: T.gold }} className="w-11 h-11 md:w-14 md:h-14 rounded-full flex items-center justify-center shrink-0">
+              <Wallet size={22} color={T.forest} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-3xl mx-auto px-4 md:px-10 -mt-5 pb-16">
+
+        <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm px-4 py-3 flex items-center justify-between mb-5">
+          <button onClick={() => ayDegistir(-1)} aria-label="Önceki ay" className="p-2 hover:opacity-70 transition"><ChevronLeft size={20} color={tema === "dark" ? T.gold : T.forest} /></button>
+          <span className="ledger-font text-lg font-semibold">{AYLAR[viewMonth]} {viewYear}</span>
+          <button onClick={() => ayDegistir(1)} aria-label="Sonraki ay" className="p-2 hover:opacity-70 transition"><ChevronRight size={20} color={tema === "dark" ? T.gold : T.forest} /></button>
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 mb-3">
+          <div style={{ background: T.incomeSoft, border: `1px solid ${T.line}` }} className="rounded-lg p-3 md:p-4">
+            <div className="flex items-center gap-1.5 mb-1.5"><TrendingUp size={14} color={T.income} /><span style={{ color: T.income }} className="text-[11px] md:text-xs font-semibold uppercase tracking-wide">Gelir</span></div>
+            <p className="mono-num text-sm md:text-lg font-semibold break-words">{formatTL(toplamGelir)}</p>
+          </div>
+          <div style={{ background: T.expenseSoft, border: `1px solid ${T.line}` }} className="rounded-lg p-3 md:p-4">
+            <div className="flex items-center gap-1.5 mb-1.5"><TrendingDown size={14} color={T.expense} /><span style={{ color: T.expense }} className="text-[11px] md:text-xs font-semibold uppercase tracking-wide">Gider</span></div>
+            <p className="mono-num text-sm md:text-lg font-semibold break-words">{formatTL(toplamGider)}</p>
+          </div>
+          <div style={{ background: T.forest }} className="rounded-lg p-3 md:p-4">
+            <div className="flex items-center gap-1.5 mb-1.5"><Wallet size={14} color={T.gold} /><span style={{ color: T.gold }} className="text-[11px] md:text-xs font-semibold uppercase tracking-wide">Net</span></div>
+            <p style={{ color: net >= 0 ? "#fff" : "#F3C9B8" }} className="mono-num text-sm md:text-lg font-semibold break-words">{formatTL(net)}</p>
+          </div>
+        </div>
+
+        {tasarrufOrani !== null && (
+          <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm px-4 py-2.5 mb-6 flex items-center justify-between">
+            <span className="text-sm font-semibold">Tasarruf Oranı</span>
+            <span className="mono-num text-sm font-semibold" style={{ color: tasarrufOrani >= 0 ? T.income : T.expense }}>%{tasarrufOrani}</span>
+          </div>
+        )}
+
+        <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm p-4 md:p-5 mb-6">
+          <h2 className="ledger-font text-base font-semibold mb-3">{viewYear} Yılı Özeti</h2>
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <div style={{ border: `1px solid ${T.line}` }} className="rounded-md p-3">
+              <p style={{ color: T.muted }} className="text-[11px] uppercase font-semibold mb-1">{viewYear}</p>
+              <p className="mono-num text-sm">Gelir: {formatTL(yillikOzet.buYil.gelir)}</p>
+              <p className="mono-num text-sm">Gider: {formatTL(yillikOzet.buYil.gider)}</p>
+              <p className="mono-num text-sm font-semibold mt-1" style={{ color: yillikOzet.buYil.net >= 0 ? T.income : T.expense }}>Net: {formatTL(yillikOzet.buYil.net)}</p>
+            </div>
+            <div style={{ border: `1px solid ${T.line}` }} className="rounded-md p-3 opacity-80">
+              <p style={{ color: T.muted }} className="text-[11px] uppercase font-semibold mb-1">{viewYear - 1}</p>
+              <p className="mono-num text-sm">Gelir: {formatTL(yillikOzet.gecenYil.gelir)}</p>
+              <p className="mono-num text-sm">Gider: {formatTL(yillikOzet.gecenYil.gider)}</p>
+              <p className="mono-num text-sm font-semibold mt-1" style={{ color: yillikOzet.gecenYil.net >= 0 ? T.income : T.expense }}>Net: {formatTL(yillikOzet.gecenYil.net)}</p>
+            </div>
+          </div>
+          {yillikOzet.delta !== null && (
+            <p className="text-xs" style={{ color: yillikOzet.delta >= 0 ? T.income : T.expense }}>
+              {viewYear} net, {viewYear - 1}'e göre %{Math.abs(yillikOzet.delta)} {yillikOzet.delta >= 0 ? "daha iyi" : "daha zayıf"}.
+            </p>
+          )}
+        </div>
+
+        <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm p-4 md:p-5 mb-6">
+          <h2 className="ledger-font text-base font-semibold mb-3">Son 6 Ay Trendi</h2>
+          <div style={{ height: 200 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={trend} margin={{ left: -18, right: 8, top: 4, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={T.line} vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11, fill: T.muted }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 10, fill: T.muted }} axisLine={false} tickLine={false} />
+                <Tooltip formatter={(v) => formatTL(v)} contentStyle={{ fontSize: 12, borderRadius: 8, border: `1px solid ${T.line}`, background: T.paper, color: T.ink }} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="Gelir" fill={T.income} radius={[3, 3, 0, 0]} barSize={14} />
+                <Bar dataKey="Gider" fill={T.expense} radius={[3, 3, 0, 0]} barSize={14} />
+                <Line type="monotone" dataKey="Net" stroke={T.gold} strokeWidth={2.5} dot={{ r: 3 }} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm p-4 md:p-5 mb-6">
+          <h2 className="ledger-font text-base font-semibold mb-3">Yeni Hareket Ekle</h2>
+          <div className="flex gap-2 mb-3">
+            {["gider", "gelir"].map((t) => (
+              <button key={t} onClick={() => { setTur(t); setKategori(t === "gider" ? GIDER_KATEGORI[0] : GELIR_KATEGORI[0]); }}
+                style={{ background: tur === t ? (t === "gider" ? T.expense : T.income) : "transparent", color: tur === t ? "#fff" : T.ink, border: `1px solid ${tur === t ? "transparent" : T.line}` }}
+                className="flex-1 py-3 rounded-md text-sm font-semibold transition">
+                {t === "gider" ? "Gider" : "Gelir"}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+            <select value={kategori} onChange={(e) => setKategori(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm">
+              {(tur === "gider" ? GIDER_KATEGORI : GELIR_KATEGORI).map((k) => <option key={k} value={k}>{k}</option>)}
+            </select>
+            <select value={hesap} onChange={(e) => setHesap(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm">
+              {HESAPLAR.map((h) => <option key={h} value={h}>{h}</option>)}
+            </select>
+            <input type="date" value={tarih} onChange={(e) => setTarih(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+            <input type="text" inputMode="decimal" placeholder="Tutar (₺)" value={tutar} onChange={(e) => setTutar(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+            <input type="text" placeholder="Açıklama (opsiyonel)" value={aciklama} onChange={(e) => setAciklama(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+            <input type="text" placeholder="Etiket (ör. Havran arsa işi)" value={etiket} onChange={(e) => setEtiket(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+          </div>
+          {err && <p style={{ color: T.expense }} className="text-xs mb-2">{err}</p>}
+          <button onClick={ekle} style={{ background: T.forest }} className="w-full text-white rounded-md py-3.5 text-sm font-semibold flex items-center justify-center gap-1.5 hover:opacity-90 transition">
+            <Plus size={16} /> Ekle
+          </button>
+        </div>
+
+        <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm p-4 md:p-5 mb-6">
+          <h2 className="ledger-font text-base font-semibold mb-1 flex items-center gap-2"><Repeat size={16} color={tema === "dark" ? T.gold : T.forest} /> Tekrarlayan Ödemeler</h2>
+          <p style={{ color: T.muted }} className="text-xs mb-3">Her ay belirlediğin günde otomatik olarak listeye eklenir (kira, aidat, maaş gibi).</p>
+          {tekrarlar.length > 0 && (
+            <div className="mb-3">
+              {tekrarlar.map((r, i) => (
+                <div key={r.id}>
+                  {i > 0 && <div className="stitch my-2" />}
+                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+                    <div className="min-w-0">
+                      <span style={{ background: r.tur === "gelir" ? T.incomeSoft : T.expenseSoft, color: r.tur === "gelir" ? T.income : T.expense }} className="text-[11px] font-semibold px-2 py-0.5 rounded-full mr-2">{r.kategori}</span>
+                      <span className="text-sm">Her ayın {r.gun}. günü{r.aciklama ? ` — ${r.aciklama}` : ""}</span>
+                    </div>
+                    <div className="flex items-center justify-between md:justify-end gap-3 shrink-0">
+                      <span className="mono-num text-sm font-semibold" style={{ color: r.tur === "gelir" ? T.income : T.expense }}>{r.tur === "gelir" ? "+" : "−"}{formatTL(r.tutar)}</span>
+                      <button onClick={() => tekrarSil(r.id)} aria-label="Tekrarı sil" style={{ color: T.muted }} className="hover:opacity-70 transition p-1"><Trash2 size={17} /></button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
+            <select value={rTur} onChange={(e) => { setRTur(e.target.value); setRKategori(e.target.value === "gider" ? GIDER_KATEGORI[0] : GELIR_KATEGORI[0]); }} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm">
+              <option value="gider">Gider</option><option value="gelir">Gelir</option>
+            </select>
+            <select value={rKategori} onChange={(e) => setRKategori(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm">
+              {(rTur === "gider" ? GIDER_KATEGORI : GELIR_KATEGORI).map((k) => <option key={k} value={k}>{k}</option>)}
+            </select>
+            <input type="text" inputMode="decimal" placeholder="Tutar (₺)" value={rTutar} onChange={(e) => setRTutar(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+            <input type="number" min="1" max="28" placeholder="Ayın günü (1-28)" value={rGun} onChange={(e) => setRGun(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+            <input type="text" placeholder="Açıklama (opsiyonel)" value={rAciklama} onChange={(e) => setRAciklama(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm md:col-span-2" />
+          </div>
+          <button onClick={tekrarEkle} style={{ border: `1px solid ${tema === "dark" ? T.gold : T.forest}`, color: tema === "dark" ? T.gold : T.forest }} className="w-full rounded-md py-3 text-sm font-semibold flex items-center justify-center gap-1.5 hover:opacity-70 transition">
+            <Plus size={15} /> Tekrarlayan Ödeme Ekle
+          </button>
+        </div>
+
+        {kategoriKirilimi.length > 0 && (
+          <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm p-4 md:p-5 mb-6">
+            <h2 className="ledger-font text-base font-semibold mb-1 flex items-center gap-2"><Target size={16} color={tema === "dark" ? T.gold : T.forest} /> Bütçe Hedefleri ve Gider Kırılımı</h2>
+            <p style={{ color: T.muted }} className="text-xs mb-3">Kategoriye aylık limit girersen, o kategori için ilerleme çubuğu görürsün.</p>
+            <div>
+              {kategoriKirilimi.map((k, i) => {
+                const limit = hedefler[k.name];
+                const pct = limit ? Math.min(100, Math.round((k.value / limit) * 100)) : null;
+                const over = limit && k.value > limit;
+                const near = limit && !over && pct >= 80;
+                return (
+                  <div key={k.name} className={i > 0 ? "mt-3 pt-3" : ""} style={i > 0 ? { borderTop: `1px dashed ${T.line}` } : {}}>
+                    <div className="flex items-center justify-between mb-1 gap-2">
+                      <span className="text-sm font-medium truncate">{k.name}</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="mono-num text-xs">{formatTL(k.value)}</span>
+                        <input type="text" inputMode="decimal" placeholder="limit" defaultValue={limit || ""} onBlur={(e) => hedefGuncelle(k.name, e.target.value)}
+                          style={{ border: `1px solid ${T.line}`, background: T.inputBg, width: 92 }} className="rounded px-2 py-1.5 text-sm text-right" />
+                      </div>
+                    </div>
+                    {limit ? (
+                      <div style={{ background: T.paperDark, height: 6, borderRadius: 4 }} className="overflow-hidden">
+                        <div style={{ width: `${pct}%`, background: over ? T.expense : near ? T.amber : T.income, height: "100%", transition: "width .3s" }} />
+                      </div>
+                    ) : null}
+                    {over && <p style={{ color: T.expense }} className="text-[11px] mt-1">Limit {formatTL(limit)} aşıldı.</p>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm p-4 md:p-5 mb-6">
+          <h2 className="ledger-font text-base font-semibold mb-1 flex items-center gap-2"><ShieldCheck size={16} color={tema === "dark" ? T.gold : T.forest} /> Acil Durum Fonu</h2>
+          <p style={{ color: T.muted }} className="text-xs mb-3">Ortalama aylık giderin {formatTL(ortalamaAylikGider)}. Hedef, bunun {acilFon.hedefAy} ayı kadar birikim.</p>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
+            <div>
+              <label className="text-xs font-medium block mb-1">Hedef (ay sayısı)</label>
+              <input type="number" min="1" max="24" value={acilFon.hedefAy} onChange={(e) => persistSettings({ acilFon: { ...acilFon, hedefAy: Math.max(1, Math.min(24, parseInt(e.target.value) || 6)) } })}
+                style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm w-full" />
+            </div>
+            <div>
+              <label className="text-xs font-medium block mb-1">Mevcut Birikim (₺)</label>
+              <input type="text" inputMode="decimal" value={acilFon.mevcut} onChange={(e) => persistSettings({ acilFon: { ...acilFon, mevcut: parseFloat(e.target.value.replace(",", ".")) || 0 } })}
+                style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm w-full" />
+            </div>
+          </div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-sm">{formatTL(acilFon.mevcut)} / {formatTL(acilFonHedefTutar)}</span>
+            <span className="mono-num text-sm font-semibold" style={{ color: tema === "dark" ? T.gold : T.forest }}>%{acilFonYuzde}</span>
+          </div>
+          <div style={{ background: T.paperDark, height: 8, borderRadius: 5 }} className="overflow-hidden">
+            <div style={{ width: `${acilFonYuzde}%`, background: T.gold, height: "100%", transition: "width .3s" }} />
+          </div>
+        </div>
+
+        <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm p-4 md:p-5 mb-6">
+          <h2 className="ledger-font text-base font-semibold mb-1 flex items-center gap-2"><Users size={16} color={tema === "dark" ? T.gold : T.forest} /> Borç / Alacak Takibi</h2>
+          <p style={{ color: T.muted }} className="text-xs mb-3">Verdiğin veya aldığın paraları ev bütçesine karıştırmadan ayrı takip et.</p>
+
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <div style={{ background: T.incomeSoft, border: `1px solid ${T.line}` }} className="rounded-md p-2.5">
+              <p style={{ color: T.income }} className="text-[11px] font-semibold uppercase mb-0.5">Bekleyen Alacağım</p>
+              <p className="mono-num text-sm font-semibold">{formatTL(bekleyenAlacak)}</p>
+            </div>
+            <div style={{ background: T.expenseSoft, border: `1px solid ${T.line}` }} className="rounded-md p-2.5">
+              <p style={{ color: T.expense }} className="text-[11px] font-semibold uppercase mb-0.5">Bekleyen Borcum</p>
+              <p className="mono-num text-sm font-semibold">{formatTL(bekleyenBorc)}</p>
+            </div>
+          </div>
+
+          {sortedBorclar.length > 0 && (
+            <div className="mb-3">
+              {sortedBorclar.map((b, i) => (
+                <div key={b.id}>
+                  {i > 0 && <div className="stitch my-2" />}
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span style={{ background: b.tur === "verdim" ? T.incomeSoft : T.expenseSoft, color: b.tur === "verdim" ? T.income : T.expense }} className="text-[11px] font-semibold px-2 py-0.5 rounded-full">
+                          {b.tur === "verdim" ? "Alacak" : "Borç"}
+                        </span>
+                        <span className="text-sm font-medium">{b.kisi}</span>
+                        <span style={{ color: T.muted }} className="text-xs">{new Date(b.tarih).toLocaleDateString("tr-TR")}</span>
+                      </div>
+                      {b.aciklama && <p className="text-sm mt-1 truncate">{b.aciklama}</p>}
+                    </div>
+                    <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
+                      <span className="mono-num text-sm font-semibold" style={{ color: b.tur === "verdim" ? T.income : T.expense }}>{formatTL(b.tutar)}</span>
+                      <button onClick={() => borcDurumDegistir(b.id)}
+                        style={{ background: b.durum === "ödendi" ? T.incomeSoft : "transparent", border: `1px solid ${b.durum === "ödendi" ? T.income : T.line}`, color: b.durum === "ödendi" ? T.income : T.muted }}
+                        className="text-[11px] font-semibold px-2 py-1 rounded-full flex items-center gap-1 hover:opacity-80 transition">
+                        {b.durum === "ödendi" && <Check size={11} />} {b.durum === "ödendi" ? "Kapandı" : "Bekliyor"}
+                      </button>
+                      <button onClick={() => borcSil(b.id)} aria-label="Sil" style={{ color: T.muted }} className="hover:opacity-70 transition p-1"><Trash2 size={16} /></button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex gap-2 mb-3">
+            {[{ v: "verdim", label: "Alacağım (verdim)" }, { v: "aldim", label: "Borcum (aldım)" }].map((o) => (
+              <button key={o.v} onClick={() => setBTur(o.v)}
+                style={{ background: bTur === o.v ? (o.v === "verdim" ? T.income : T.expense) : "transparent", color: bTur === o.v ? "#fff" : T.ink, border: `1px solid ${bTur === o.v ? "transparent" : T.line}` }}
+                className="flex-1 py-2.5 rounded-md text-xs font-semibold transition">
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-2">
+            <input type="text" placeholder="Kişi adı" value={bKisi} onChange={(e) => setBKisi(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+            <input type="text" inputMode="decimal" placeholder="Tutar (₺)" value={bTutar} onChange={(e) => setBTutar(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+            <input type="date" value={bTarih} onChange={(e) => setBTarih(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+            <input type="text" placeholder="Açıklama (opsiyonel)" value={bAciklama} onChange={(e) => setBAciklama(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-3 py-3 text-base md:text-sm" />
+          </div>
+          <button onClick={borcEkle} style={{ border: `1px solid ${tema === "dark" ? T.gold : T.forest}`, color: tema === "dark" ? T.gold : T.forest }} className="w-full rounded-md py-3 text-sm font-semibold flex items-center justify-center gap-1.5 hover:opacity-70 transition">
+            <Plus size={15} /> Kayıt Ekle
+          </button>
+        </div>
+
+        <div style={{ background: T.paper, border: `1px solid ${T.line}` }} className="rounded-lg shadow-sm p-4 md:p-5">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="ledger-font text-base font-semibold">{AYLAR[viewMonth]} Hareketleri</h2>
+            {buAyHareketler.length > 0 && (
+              <button onClick={csvIndir} style={{ color: tema === "dark" ? T.gold : T.forest }} className="text-xs font-semibold flex items-center gap-1 hover:opacity-70 transition p-1">
+                <Download size={13} /> CSV İndir
+              </button>
+            )}
+          </div>
+
+          {buAyHareketler.length > 0 && (
+            <div className="mb-4">
+              <div style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="flex items-center gap-2 rounded-md px-3 py-2.5 mb-2">
+                <Search size={15} color={T.muted} />
+                <input type="text" placeholder="Ara: açıklama, kategori, etiket…" value={arama} onChange={(e) => setArama(e.target.value)}
+                  style={{ background: "transparent", border: "none" }} className="flex-1 text-sm outline-none" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select value={filtreKategori} onChange={(e) => setFiltreKategori(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-2.5 py-2 text-xs">
+                  {tumKategoriler.map((k) => <option key={k} value={k}>{k}</option>)}
+                </select>
+                <select value={filtreHesap} onChange={(e) => setFiltreHesap(e.target.value)} style={{ border: `1px solid ${T.line}`, background: T.inputBg }} className="rounded-md px-2.5 py-2 text-xs">
+                  <option value="Tümü">Tüm Hesaplar</option>
+                  {HESAPLAR.map((h) => <option key={h} value={h}>{h}</option>)}
+                </select>
+              </div>
+            </div>
+          )}
+
+          {!loaded ? (
+            <p style={{ color: T.muted }} className="text-sm">Yükleniyor…</p>
+          ) : buAyHareketler.length === 0 ? (
+            <p style={{ color: T.muted }} className="text-sm">Bu ay için henüz kayıt yok. Yukarıdan bir hareket ekleyin.</p>
+          ) : filteredList.length === 0 ? (
+            <p style={{ color: T.muted }} className="text-sm">Filtreye uyan kayıt bulunamadı.</p>
+          ) : (
+            <div>
+              {filteredList.map((h, i) => (
+                <div key={h.id}>
+                  {i > 0 && <div className="stitch mb-3 mt-3" />}
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span style={{ background: h.tur === "gelir" ? T.incomeSoft : T.expenseSoft, color: h.tur === "gelir" ? T.income : T.expense }} className="text-[11px] font-semibold px-2 py-0.5 rounded-full">{h.kategori}</span>
+                        <span style={{ color: T.muted, display: "inline-flex", alignItems: "center", gap: 3 }} className="text-[11px]"><Building2 size={11} />{h.hesap || "Banka"}</span>
+                        <span style={{ color: T.muted }} className="text-xs">{new Date(h.tarih).toLocaleDateString("tr-TR")}</span>
+                        {h.otomatik && <span style={{ color: T.gold }} className="text-[10px] font-semibold uppercase">Otomatik</span>}
+                      </div>
+                      {h.etiket && <span style={{ color: tema === "dark" ? T.gold : T.forest, display: "inline-flex", alignItems: "center", gap: 3 }} className="text-xs mt-1"><Tag size={11} />{h.etiket}</span>}
+                      {h.aciklama && <p className="text-sm mt-1 truncate">{h.aciklama}</p>}
+                    </div>
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                      <span style={{ color: h.tur === "gelir" ? T.income : T.expense }} className="mono-num text-sm font-semibold">{h.tur === "gelir" ? "+" : "−"}{formatTL(h.tutar)}</span>
+                      <button onClick={() => sil(h.id)} aria-label="Sil" style={{ color: T.muted }} className="hover:opacity-70 transition p-1"><Trash2 size={17} /></button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <p style={{ color: T.muted }} className="text-xs text-center mt-6">Veriler yalnızca bu telefonda, tarayıcının hafızasında (localStorage) saklanır.</p>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<EvButcesi />);
+</script>
+</body>
+</html>
